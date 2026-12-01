@@ -2,20 +2,20 @@
   const E = ENGINE, M = MODEL, R = M.results, $ = id => document.getElementById(id), f = (v, d = 1) => Number(v).toFixed(d);
   const COL = { act: '#1d1d1f', fc: '#e40000', alt: '#2563eb', tpl: '#8a8f98' };
 
-  /* ---------- parameters: everything editable, defaults = deck ---------- */
+  /* ---------- parameters: everything editable, defaults = the plan ---------- */
   const P = {
-    Crowd: [['fans', 'Fans in stadium', 100000, 1000, 'S3'], ['share', 'Airtel share', .4, .01, 'S3'], ['p5', '5G phones', .7, .01, 'S3'], ['active', 'Online at peak', .18, .01, 'S3'], ['r5', 'Mbps per 5G user', 5, .5, 'S3'], ['r4', 'Mbps per 4G user', 3, .5, 'S3'], ['bowl', 'Bowl share (0 = learned)', .8, .05, 'S4']],
-    'Match clock': [['t0', 'First ball (min after 00:00)', 1050, 15, '*'], ['d0', 'Innings 1 (min)', 210, 15, '*'], ['d1', 'Innings break (min)', 30, 15, '*'], ['d2', 'Innings 2 (min)', 90, 15, '*']],
-    Radio: [['b5', '5G MHz', 100, 10, 'S3'], ['eta5', '5G η (bps/Hz)', 10, .1, 'S3'], ['b4', '4G MHz', 70, 5, 'S3'], ['eta4', '4G η (bps/Hz)', 2.5, .1, 'S3'], ['load', 'Load ceiling', .8, .05, 'S3'], ['attach', '5G attach success', 1, .05, 'S6']],
-    'Cells (5G / 4G)': [['in5', 'In-bowl 5G', 16, 1, 'S4'], ['in4', 'In-bowl 4G', 27, 1, 'S4'], ['vip5', 'VIP 5G', 1, 1, 'S4'], ['mac5', 'Macro 5G', 8, 1, 'S4'], ['mac4', 'Macro + S1/S2 4G', 12, 1, 'S4'], ['con5', 'Concourse 5G', 4, 1, 'S4'], ['con4', 'Concourse 4G', 1, 1, 'S4'], ['cow15', 'CoW 1 5G', 2, 1, 'S4'], ['cow14', 'CoW 1 4G', 4, 1, 'S4'], ['cow25', 'CoW 2 5G', 1, 1, 'S4'], ['cow24', 'CoW 2 4G', 3, 1, 'S4'], ['m64', 'M6 4G', 2, 1, 'S4']],
-    'Uplink / TDD': [['ul5', 'UL Mbps per 5G user', 1, .1, 'S7'], ['ul4', 'UL Mbps per 4G user', .5, .1, 'S7'], ['ulx', 'Break UL multiplier', 2, .1, 'S7'], ['dlx', 'Break DL factor', .6, .05, 'S7'], ['dp', 'δUL live play', .25, .05, 'S7'], ['db', 'δUL innings break', .55, .05, 'S7'], ['eui', 'ηUL in-bowl', 7, .25, 'S10'], ['euo', 'ηUL macro / CoW', 5, .25, 'S10'], ['ulc', 'UL Mbps per 4G cell', 84, 1, 'S10']],
-    'BCO': [['a', 'Step size a', .12, .02, 'VI'], ['K', 'Probe pairs / epoch', 6, 1, 'VI'], ['delta', 'Probe size δ', .15, .05, 'VI'], ['reh', 'Rehearsal epochs before match', 30, 10, 'S5'], ['hot', 'Hot stand position (0-1)', .3, .05, '*'], ['hots', 'Hot stand intensity', 1.5, .25, '*']],
-    'Provisioning': [['spare', 'Safety margin on forecast', .15, .05, '*'], ['floor', 'Minimum cells awake', .3, .05, '*']]
+    Crowd: [['fans', 'Fans in stadium', 100000, 1000], ['share', 'Airtel share', .4, .01], ['p5', '5G phones', .7, .01], ['active', 'Online at peak', .18, .01], ['r5', 'Mbps per 5G user', 5, .5], ['r4', 'Mbps per 4G user', 3, .5], ['bowl', 'Bowl share (0 = learned)', .8, .05]],
+    'Match clock': [['t0', 'First ball (min after 00:00)', 1050, 15], ['d0', 'Innings 1 (min)', 210, 15], ['d1', 'Innings break (min)', 30, 15], ['d2', 'Innings 2 (min)', 90, 15]],
+    Radio: [['b5', '5G MHz', 100, 10], ['eta5', '5G η (bps/Hz)', 10, .1], ['b4', '4G MHz', 70, 5], ['eta4', '4G η (bps/Hz)', 2.5, .1], ['load', 'Load ceiling', .8, .05], ['attach', '5G attach success', 1, .05]],
+    'Cells (5G / 4G)': [['in5', 'In-bowl 5G', 16, 1], ['in4', 'In-bowl 4G', 27, 1], ['vip5', 'VIP 5G', 1, 1], ['mac5', 'Macro 5G', 8, 1], ['mac4', 'Macro + S1/S2 4G', 12, 1], ['con5', 'Concourse 5G', 4, 1], ['con4', 'Concourse 4G', 1, 1], ['cow15', 'CoW 1 5G', 2, 1], ['cow14', 'CoW 1 4G', 4, 1], ['cow25', 'CoW 2 5G', 1, 1], ['cow24', 'CoW 2 4G', 3, 1], ['m64', 'M6 4G', 2, 1]],
+    'Uplink / TDD': [['ul5', 'UL Mbps per 5G user', 1, .1], ['ul4', 'UL Mbps per 4G user', .5, .1], ['ulx', 'Break UL multiplier', 2, .1], ['dlx', 'Break DL factor', .6, .05], ['dp', 'δUL live play', .25, .05], ['db', 'δUL innings break', .55, .05], ['eui', 'ηUL in-bowl', 7, .25], ['euo', 'ηUL macro / CoW', 5, .25], ['ulc', 'UL Mbps per 4G cell', 84, 1]],
+    'BCO': [['a', 'Step size a', .12, .02], ['K', 'Probe pairs / epoch', 6, 1], ['delta', 'Probe size δ', .15, .05], ['reh', 'Rehearsal epochs before match', 30, 10], ['hot', 'Hot stand position (0-1)', .3, .05], ['hots', 'Hot stand intensity', 1.5, .25]],
+    'Provisioning': [['spare', 'Safety margin on forecast', .15, .05], ['floor', 'Minimum cells awake', .3, .05]]
   };
   const V = {}, DEF = {};
   for (const g in P) {
     const d = document.createElement('details'); if (g === 'Crowd' || g === 'Match clock') d.open = true;
-    d.innerHTML = `<summary>${g}</summary>` + P[g].map(([k, l, v, s, src]) => { V[k] = DEF[k] = v; return `<label>${l}<i>${src}</i><input type="number" id="p_${k}" value="${v}" step="${s}"></label>`; }).join('');
+    d.innerHTML = `<summary>${g}</summary>` + P[g].map(([k, l, v, s]) => { V[k] = DEF[k] = v; return `<label>${l}<input type="number" id="p_${k}" value="${v}" step="${s}"></label>`; }).join('');
     $('params').appendChild(d);
   }
   $('params').addEventListener('change', e => {
@@ -41,7 +41,7 @@
     const ph = E.phases(w.mins, dur());
     S = { ...w, y, ph, i: M.past + 4, mult: 1, hold: 0, gate: 0, cow1: true, override: 'auto', log: [], rows: [], used: {}, ctx: E.context(V.fans, $('comp').value, true, V.t0 / 60) };
     S.bco = new E.BCO(22, { a: V.a, K: Math.max(1, Math.round(V.K)), delta: V.delta, mode: $('mode').value, seed: 7 });
-    // rehearsal (slide 5: league-match rehearsals): bandit learns on a typical 60%-load bowl
+    // rehearsal (league-match rehearsals): bandit learns on a typical 60%-load bowl
     const c = siteCap(1); for (let k = 0; k < V.reh; k++) S.bco.step(E.measure(hotspot(c.reduce((a, b) => a + b) * .6), c));
     say('Ready', `Schedule ${clock(0)} first ball · ${clock(V.d0)} break · ${clock(V.d0 + V.d1 + V.d2)} end. BCO pre-trained on ${V.reh} rehearsal epochs.`);
     S.fc = fc(); S.plan = plan(); render();
@@ -59,7 +59,7 @@
   }
   function fc() { const { b, ph } = pad(S.i); return E.forecast(S.i, S.y, b, ph, V.fans, S.ctx); }
 
-  /* activity [bowl,outside] -> Gbps per zone and layer (deck arithmetic) */
+  /* activity [bowl,outside] -> Gbps per zone and layer (plan arithmetic) */
   function offered(a, brk) {
     const k = toUsers(); let u = a.map(v => v * k);
     if (V.bowl > 0) { const t = u[0] + u[1]; u = [t * V.bowl, t * (1 - V.bowl)]; }

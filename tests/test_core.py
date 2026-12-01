@@ -3,25 +3,25 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import numpy as np
 import pytest
 import torch
-from arena import deck
+from arena import network
 from arena.bco import BCO, Plant
 from arena.models import ArenaNet, CNNLSTMNet, ConvLSTMNet, LSTMNet, MatchForecaster
 
 
-def test_deck_task1():
-    d = deck.demand()
+def test_task1():
+    d = network.demand()
     assert d["users"] == pytest.approx(7200) and d["g5"] == pytest.approx(25.2) and d["g4"] == pytest.approx(6.48)
-    assert deck.sizing() == dict(n4=47, n5=32, extra4=35, extra5=24)
+    assert network.sizing() == dict(n4=47, n5=32, extra4=35, extra5=24)
 
 
-def test_deck_zone_check():
-    z = deck.zone_capacity()
+def test_zone_check():
+    z = network.zone_capacity()
     assert z["bowl"] == pytest.approx(25.46) and z["outside"] == pytest.approx(7.0)
 
 
 @pytest.mark.parametrize("d,dl,ul", [(.25, 32.18, 7.99), (.55, 21.94, 12.84)])
-def test_deck_dl_ul(d, dl, ul):
-    a, b = deck.dl_ul(d)
+def test_dl_ul(d, dl, ul):
+    a, b = network.dl_ul(d)
     assert a == pytest.approx(dl, abs=.006) and b == pytest.approx(ul, abs=.006)
 
 

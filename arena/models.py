@@ -73,7 +73,7 @@ class ArenaNet(nn.Module):
 
 
 class MatchForecaster(nn.Module):
-    """Deck slide 5 "CNN-LSTM predictive provisioning". Fig 8a network with the paper's selected
+    """CNN-LSTM predictive provisioning. Fig 8a network with the paper's selected
     J=200, F=64, plus the 1-value SAE context code fed to every step.
     Sequence = 16 past + 8 future epochs (2 h, as in VI-C); output = the 8 future epochs, per zone."""
     def __init__(s, c, zones=2, past=16, tau=8, J=200, F=64):

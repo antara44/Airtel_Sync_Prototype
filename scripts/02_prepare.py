@@ -1,5 +1,5 @@
 """Raw -> compact tensors: San Siro 10 min -> 15 min (volume preserving) and 22 live cells
-(14 LTE 1800 + 8 NR 3500: the same mix as the deck's existing 22 cells)."""
+(14 LTE 1800 + 8 NR 3500: the same mix as the existing 22 cells)."""
 import json
 import pathlib
 import zipfile

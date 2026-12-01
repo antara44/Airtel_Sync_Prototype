@@ -1,4 +1,4 @@
-"""Deck slide 5: CNN-LSTM predictive provisioning, trained on 6 San Siro matches, held-out backtest on 4.
+"""CNN-LSTM predictive provisioning, trained on 6 San Siro matches, held-out backtest on 4.
 GATE, fixed before any test result was seen. Go live only if, on the held-out matches,
  (1) MAE beats persistence, (2) MAE beats the ordinary-day profile, and
  (3) median error of the break-epoch forecast made 1 h ahead is <= 25 %.

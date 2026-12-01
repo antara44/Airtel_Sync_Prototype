@@ -3,18 +3,18 @@
 <title>Stadium Surge: intelligence layer</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font:15px/1.45 "Segoe UI",system-ui,sans-serif;color:#1d1d1f;background:#f4f5f7}
-header{background:#fff;border-bottom:3px solid #e40000;padding:12px 20px;display:flex;gap:24px;align-items:center;flex-wrap:wrap}
+header{background:#fff;border:2px solid #e40000;padding:12px 20px;display:flex;gap:24px;align-items:center;flex-wrap:wrap}
 h1{font-size:20px;margin:0}header small{color:#6b7280;display:block}nav{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
 button,select,input{font:inherit}button{border:1px solid #d1d5db;background:#fff;border-radius:6px;padding:6px 12px;cursor:pointer}button:hover{border-color:#e40000}
 button.on,button.pri{background:#e40000;color:#fff;border-color:#e40000}
 main{padding:14px 20px;max-width:1700px;margin:auto}section[hidden]{display:none!important}
 #live{display:grid;grid-template-columns:270px minmax(0,1fr) 370px;gap:14px}
-.card{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:12px 14px;margin-bottom:14px}h2{font-size:15px;margin:0 0 8px}
+.card{background:#fff;border:1.5px solid #e40000;border-radius:10px;padding:12px 14px;margin-bottom:14px}h2{font-size:15px;margin:0 0 8px}
 details{border-top:1px solid #eee;padding:6px 0}summary{cursor:pointer;font-weight:600}
-#params label{display:grid;grid-template-columns:1fr 26px 78px;gap:4px;align-items:center;font-size:13px;margin:4px 0}#params i{font-size:10px;color:#9ca3af;font-style:normal}
+#params label{display:grid;grid-template-columns:1fr 78px;gap:4px;align-items:center;font-size:13px;margin:4px 0}
 #params input{width:100%;padding:2px 4px;border:1px solid #d1d5db;border-radius:4px}#params input.mod{background:#fff3cd;border-color:#d97706}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
-.tile{background:#f8f9fb;border-left:3px solid #e40000;border-radius:6px;padding:8px 10px}.tile span,.tile em{display:block;font-size:12px;color:#6b7280;font-style:normal}.tile strong{font-size:18px}.tile.bad{border-color:#d97706;background:#fff8eb}
+.tile{background:#f8f9fb;border:1.5px solid #e40000;border-radius:6px;padding:8px 10px}.tile span,.tile em{display:block;font-size:12px;color:#6b7280;font-style:normal}.tile strong{font-size:18px}.tile.bad{background:#fff8eb}
 svg text{font-size:11px;fill:#6b7280}.grid{stroke:#eceef1}.band{fill:#e40000;opacity:.07}.legend span{margin-right:14px;font-size:12px}.legend b{display:inline-block;width:12px;height:3px;margin-right:5px;vertical-align:middle}
 svg .dot{fill:#fff;font-size:9px;font-weight:600}svg .off{font-size:9px}.stand{fill:#eceef1}.pitch{fill:#dcefdc}
 .bar{display:grid;grid-template-columns:125px 1fr 48px;gap:8px;align-items:center;font-size:13px;margin:5px 0}.bar div{position:relative;background:#eceef1;height:14px;border-radius:4px}.bar i{display:block;height:100%;border-radius:4px}.bar u{position:absolute;top:-2px;height:18px;border-left:2px solid #1d1d1f}
@@ -23,11 +23,11 @@ table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;p
 .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}li{margin:4px 0}
 @media(max-width:1150px){#live,.two{grid-template-columns:minmax(0,1fr)}}
 </style></head><body>
-<header><div><h1>Stadium Surge: the intelligence layer</h1><small>Team SpectrumSync · student prototype, not an Airtel product</small></div>
-<nav><button class="on" data-t="live">Match control</button><button data-t="back">Backtest</button><button data-t="evid">Evidence</button><button data-t="lim">Deck map &amp; limits</button></nav></header>
+<header><div><h1>Stadium Surge: the intelligence layer</h1><small>Team SpectrumSync</small></div>
+<nav><button class="on" data-t="live">Match control</button><button data-t="back">Backtest</button><button data-t="evid">Evidence</button></nav></header>
 <main>
 <section id="live">
- <div class="card"><div class="row"><h2 style="margin:0">Parameters</h2><button id="defaults">Deck values</button></div><div id="params"></div><p class="mute">S = deck slide · VI = model setting · * = demo setting, not in the deck. Any change restarts the day.</p></div>
+ <div class="card"><div class="row"><h2 style="margin:0">Parameters</h2><button id="defaults">Default values</button></div><div id="params"></div><p class="mute">Any change restarts the day.</p></div>
  <div>
   <div class="card"><div class="row"><span id="now"></span><button class="pri" id="step">Step 15 min</button><button id="play">▶ Play</button><select id="speed"><option value="1500">slow</option><option value="700" selected>normal</option><option value="250">fast</option></select><button id="toBreak">Jump to break</button><button id="reset">Reset</button></div>
   <div class="row"><label>Actual crowd <select id="src"></select></label><label>Event <select id="comp"><option value="international">international</option><option value="league">league</option><option value="cup">cup</option></select></label><label><input type="checkbox" id="useF" checked> Forecast</label><label title="Never provision below the last measured epoch"><input type="checkbox" id="guard" checked> Measured floor</label><label><input type="checkbox" id="useB" checked> BCO</label><label>Estimator <select id="mode"><option value="two">two-point</option><option value="one">one-point (Eq 10)</option></select></label></div>
@@ -44,26 +44,8 @@ table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;p
  </div>
 </section>
 <section id="back" hidden><div class="card"><h2>Run the trained network on real match data</h2><div class="row"><select id="bm"></select><label>Forecast issued at <b id="bi"></b> <input type="range" id="bt" style="width:280px;vertical-align:middle"></label><label>Attendance told to the model <input type="number" id="ba" step="1000" style="width:100px"></label><label>Event <select id="bc"><option>league</option><option>cup</option><option>international</option></select></label></div><div id="cBack" data-h="340"></div><p class="mute">Internet activity in Telecom Italia's normalised units, stadium squares. Change attendance or event type to see the context input act. Shaded: half-time.</p><div class="tiles" id="bs"></div></div></section>
-<section id="evid" hidden><div class="card"><h2>Go-live gate (slide 5: a held-out backtest must pass)</h2><div class="tiles" id="gate"></div></div>
+<section id="evid" hidden><div class="card"><h2>Go-live gate</h2><div class="tiles" id="gate"></div></div>
  <div class="two"><div><div class="card"><h2>Held-out test: 4 matches, weighted absolute error</h2><table id="tTest"></table><p class="mute">Read with care: at 15 minutes ahead persistence is slightly better than the CNN-LSTM, and ARENA's 2D-CNN is slightly better overall. The CNN-LSTM's value is the 1-2 h lead needed to wake cells and change the TDD ratio.</p></div><div class="card"><h2>By match</h2><table id="tMatch"></table></div><div class="card"><h2>Tuning: leave-one-match-out on the 6 training matches</h2><table id="cv"></table></div></div>
- <div><div class="card"><h2>Paper Table I repeated on 22 live cells</h2><table id="tT1"></table><p class="mute">14 LTE 1800 (B3) + 8 NR 3500 (n78) cells, 15-min counters, 82 days, 60/40 split in time.</p></div><div class="card"><h2>One ARENA network per cell</h2><p id="cellt"></p><div class="scroll"><table id="tCell"></table></div></div></div></div></section>
-<section id="lim" hidden><div class="card"><h2>Where each deck statement lives</h2><ul>
-<li><b>CNN-LSTM predictive provisioning (S5):</b> the paper's selected network (two conv layers of 64 filters, LSTM of 200) plus its autoencoder context code. 15-minute epochs, 2 h horizon, per zone.</li>
-<li><b>Split across new cells by coverage (S5):</b> zone forecast → 5G/4G demand → cells awake per zone, slide 4 counts.</li>
-<li><b>Refined with rehearsal data (S5):</b> here only BCO is pre-trained on rehearsal epochs; the forecaster is not, as no rehearsal exists yet.</li>
-<li><b>Held-out backtest before go-live (S5):</b> Evidence tab; gate set before the test matches were scored.</li>
-<li><b>BCO every 15 min, measured throughput only, no demand model (S5):</b> the bandit receives per-site cost and shortfall, nothing else.</li>
-<li><b>TDD ratio, CoW tilt, sleeping cells set ahead of 21:00 (S5):</b> decision tiles. <b>War-room fallback:</b> manual profiles.</li>
-<li><b>5G attach success (S6):</b> set it to 0.36 to see the last match's fallback overload 4G.</li></ul></div>
-<div class="card"><h2>Limits, stated plainly</h2><ul>
-<li>No public cricket-stadium or Airtel counters exist. The forecaster learned from 6 <b>football</b> matches (Milan, 2013), re-timed to cricket. Airtel's own counters must replace this before real use.</li>
-<li>Milan data is internet-session activity in hidden units. It is scaled so that the training-match peak per fan equals the brief's 40% × 18%. So the model supplies timing, shape and zones; the brief supplies the absolute level.</li>
-<li>Both zones are 235 m grid squares. Concourse, gates and VIP cannot be separated, so they share "outside" or "bowl" with the deck's 80/20 split by default.</li>
-<li>Augmentation assumes surge size is proportional to attendance (paper, Section IV-A) and that phases can be stretched in time. 100,000 fans is beyond the largest match seen (79,311).</li>
-<li>In this demo "actual" demand is also proportional to attendance. The policy table compares policies inside that simulation; it is not field evidence.</li>
-<li>The 22-site BCO ring is a simulated radio environment. The paper's one-point estimator is selectable; it is unstable at this scale, so the default is the two-point form the paper cites [28], with several probes per epoch.</li>
-<li>The deck's break assumption (DL × 0.6, UL × 2) is editable. The football data shows total activity <b>rising</b> at the break.</li>
-<li>“Measured floor” (never provision below the last epoch) was added after forecast-only provisioning did worse than reactive on the derby. Untick it to see that.</li>
-<li>CoW tilt is displayed as a decision; it does not change simulated capacity.</li></ul>
-<p class="mute">Data: Telecom Italia, Milan CDR activity (ODbL 1.0, via O-RAN SC). Lehoczký et al., Zenodo 10.5281/zenodo.17815388 (CC BY 4.0). Method: Zanzi et al., arXiv:2010.09467. Browser vs PyTorch, largest difference: <span id="parity"></span>.</p></div></section>
-</main><script src="model.js"></script><script src="cells.js"></script><script src="engine.js"></script><script src="app.js"></script></body></html>
+ <div><div class="card"><h2>Paper Table I repeated on 22 live cells</h2><table id="tT1"></table><p class="mute">14 LTE 1800 (B3) + 8 NR 3500 (n78) cells, 15-min counters, 82 days, 60/40 split in time.</p></div><div class="card"><h2>One ARENA network per cell</h2><p id="cellt"></p><div class="scroll"><table id="tCell"></table></div></div></div></div>
+ <p class="mute">Data: Telecom Italia, Milan CDR activity (ODbL 1.0, via O-RAN SC). Lehoczký et al., Zenodo 10.5281/zenodo.17815388 (CC BY 4.0). Method: Zanzi et al., arXiv:2010.09467. Match model trained on football matches. Browser vs PyTorch, largest difference: <span id="parity"></span>.</p></section>
+</main><script src="model.js?v=2"></script><script src="cells.js?v=2"></script><script src="engine.js?v=2"></script><script src="app.js?v=2"></script></body></html>

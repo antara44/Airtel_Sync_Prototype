@@ -1,4 +1,4 @@
-/* Trained network inference + BCO + deck arithmetic. No dependencies, no server. */
+/* Trained network inference + BCO + capacity arithmetic. No dependencies, no server. */
 (function () {
   const M = window.MODEL, E = window.ENGINE = {};
   const raw = atob(M.bin), by = new Uint8Array(raw.length);
@@ -131,7 +131,7 @@
   };
   E.measure = (hot, cap) => x => { const l = E.plantLoad(x, hot, cap), m = cap.reduce((a, b) => a + b) / cap.length; return { cost: l.map((v, i) => v * v * cap[i] / m), short: l.map(v => Math.max(0, 1 - 1 / Math.max(v, 1e-9))) }; };
 
-  /* ---------- deck (mirror of arena/deck.py) ---------- */
+  /* ---------- capacity (mirror of arena/network.py) ---------- */
   E.sizing = p => {
     const u = p.fans * p.share * p.active, u5 = u * p.p5, u4 = u - u5, r = v => Math.ceil(+v.toFixed(9));
     const g5 = u5 * p.r5 / 1e3, g4 = u4 * p.r4 / 1e3, n4 = r(g4 * 1e3 / (p.b4 * p.eta4 * p.load)), n5 = r(g5 * 1e3 / (p.b5 * p.eta5 * p.load));

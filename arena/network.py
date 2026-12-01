@@ -1,17 +1,17 @@
-"""Every figure taken from the SpectrumSync deck, with its slide."""
+"""Network plan: demand, spectrum and cell figures."""
 import math
 
-FANS, SHARE, P5G, ACTIVE = 100_000, 0.40, 0.70, 0.18            # S3 (brief)
-RATE5, RATE4 = 5.0, 3.0                                          # Mbps per user, S3
-B4, ETA4, B5, ETA5, LOAD = 70, 2.5, 100, 10.0, 0.80              # S3
-EXIST4, USABLE4, EXIST5 = 14, 12, 8                              # S3
-BOWL_SPLIT = 0.80                                                # S4 / S10 (assumption)
-UL5, UL4, BREAK_UL_X, BREAK_DL = 1.0, 0.5, 2.0, 0.60             # S7 / S10 (assumptions)
-ETA_UL_IN, ETA_UL_OUT, UL4_CELL = 7.0, 5.0, 84.0                 # S10
-D_PLAY, D_BREAK = 0.25, 0.55                                     # S7
-EPOCH_MIN = 15                                                   # S5
+FANS, SHARE, P5G, ACTIVE = 100_000, 0.40, 0.70, 0.18
+RATE5, RATE4 = 5.0, 3.0                                          # Mbps per user
+B4, ETA4, B5, ETA5, LOAD = 70, 2.5, 100, 10.0, 0.80
+EXIST4, USABLE4, EXIST5 = 14, 12, 8
+BOWL_SPLIT = 0.80  # assumption
+UL5, UL4, BREAK_UL_X, BREAK_DL = 1.0, 0.5, 2.0, 0.60  # assumption
+ETA_UL_IN, ETA_UL_OUT, UL4_CELL = 7.0, 5.0, 84.0
+D_PLAY, D_BREAK = 0.25, 0.55
+EPOCH_MIN = 15
 
-# name: (zone, 5G cells, 4G cells). Reproduces the slide-4 zone check.
+# name: (zone, 5G cells, 4G cells). Cells per zone.
 CELLS = {
     "In-bowl pico/DAS": ("bowl", 16, 27),
     "VIP lounge": ("bowl", 1, 0),
