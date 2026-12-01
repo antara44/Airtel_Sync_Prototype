@@ -153,8 +153,10 @@
     if (done < n) S.fc.forEach((r, k) => { if (done + k < n) fut[done + k] = (r[0] + r[1]) * u; });
     S.rows.forEach(r => one[r.i] = (r.f1[0] + r.f1[1]) * u);
     const a0 = S.mins.findIndex((_, k) => brkAt(k) > 0), a1 = S.mins.findIndex((_, k) => k > a0 && !brkAt(k)), z = E.sizing(V);
-    chart($('cMain'), { x: sl(x), band: [a0 - from, a1 - from], ymax: Math.max(z.u, ...S.y.map(r => (r[0] + r[1]) * u)), marks: [{ y: z.u, c: '#8a8f98', t: `Planned peak ${Math.round(z.u).toLocaleString()}` }, { x: done - from }],
-      series: [{ n: 'Measured users', c: COL.act, y: sl(act) }, { n: 'CNN-LSTM, next 2 h (live)', c: COL.fc, y: sl(fut), w: 3 }, { n: 'What it had said 15 min ahead', c: COL.alt, y: sl(one), dash: 1, w: 1.5 }] });
+    // three panels, one curve each, sharing the time axis and the vertical scale
+    const peakU = v => v.reduce((m, q) => q == null ? m : Math.max(m, q), 0), ymax = Math.max(z.u, peakU(S.y.map(r => (r[0] + r[1]) * u)), peakU(fut), peakU(one));
+    [['cMeas', 'Measured users', COL.act, act, 0], ['cFut', 'CNN-LSTM, next 2 h (live)', COL.fc, fut, 0], ['cOne', 'What it had said 15 min ahead', COL.alt, one, 1]].forEach(([id, t, c, y, dash]) =>
+      chart($(id), { x: sl(x), band: [a0 - from, a1 - from], ymax, marks: [{ y: z.u, c: '#8a8f98', t: `Planned peak ${Math.round(z.u).toLocaleString()}` }, { x: done < n ? done - from : null }], series: [{ n: t, c, y: sl(y), w: 2.5, dash }] }));
     const last = S.rows[S.rows.length - 1], p = S.plan, c = cells();
     $('now').textContent = done < n ? clock(S.mins[done]) : 'END';
     const nx = done < n ? offered(S.fc[0], brkAt(done)) : null, pk = done < n ? S.fc.reduce((m, r, k) => r[0] + r[1] > m[0] ? [r[0] + r[1], k] : m, [0, 0]) : null;
