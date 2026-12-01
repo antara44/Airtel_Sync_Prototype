@@ -48,7 +48,7 @@
     // stretching smooths a real crowd, so variation of the measured real size is added back
     const y = w.ex.map((r, i) => { e = .7 * e + sg * gauss(); return r.map((v, z) => Math.max(0, w.base[i][z] + v * g) * Math.exp(e)); });
     const ph = E.phases(w.mins, dur());
-    S = { ...w, name, y, ph, i: M.past + 4, mult: 1, hold: 0, gate: 0, cow1: true, override: 'auto', log: [], rows: [], used: {}, ctx: E.context(V.fans, $('comp').value, true, V.t0 / 60) };
+    S = { ...w, name, y, y0: y.map(q => q.slice()), sh: [], marks: [], pend: [], ph, i: M.past + 4, mult: 1, hold: 0, gate: 0, cow1: true, override: 'auto', log: [], rows: [], used: {}, ctx: E.context(V.fans, $('comp').value, true, V.t0 / 60) };
     S.bco = new E.BCO(22, { a: V.a, K: Math.max(1, Math.round(V.K)), delta: V.delta, mode: $('mode').value, seed: 7 });
     // rehearsal (league-match rehearsals): bandit learns on a typical 60%-load bowl
     const c = siteCap(1); for (let k = 0; k < V.reh; k++) S.bco.step(E.measure(hotspot(c.reduce((a, b) => a + b) * .6), c));
@@ -69,9 +69,9 @@
   function fc() { E.use(S.name); const { b, ph } = pad(S.i); return E.forecast(S.i, S.y, b, ph, V.fans, S.ctx); }
 
   /* activity [bowl,outside] -> Gbps per zone and layer (capacity arithmetic) */
-  function offered(a, brk) {
+  function offered(a, brk, sh = 0) {                                              // sh: share of bowl users who moved outside
     const k = toUsers(); let u = a.map(v => v * k);
-    if (V.bowl > 0) { const t = u[0] + u[1]; u = [t * V.bowl, t * (1 - V.bowl)]; }
+    if (V.bowl > 0) { const t = u[0] + u[1]; u = [t * V.bowl * (1 - sh), t * (1 - V.bowl) + t * V.bowl * sh]; }
     const dl = 1 + (V.dlx - 1) * brk, ul = 1 + (V.ulx - 1) * brk;
     const z = u.map(n => { const n5 = n * V.p5 * V.attach, fall = n * V.p5 * (1 - V.attach), n4 = n * (1 - V.p5) + fall;
       return { n, g5: n5 * V.r5 / 1e3 * dl, g4: n4 * V.r4 / 1e3 * dl, ul: (n5 * V.ul5 + n4 * V.ul4) / 1e3 * ul }; });
@@ -83,8 +83,8 @@
   function dlOK(o, d) { const c = cells(); return o.dl <= ((c.b5 + c.o5) * c5(d) + (c.b4 + c.o4 - V.m64) * c4()) * V.load; }
 
   /* decision taken from a demand estimate for the coming epoch(s) */
-  function decide(est, brk) {
-    const o = est.map((a, k) => offered(a, brk[k])), c = cells(), worst = key => Math.max(...o.map(key));
+  function decide(est, brk, sh = []) {
+    const o = est.map((a, k) => offered(a, brk[k], sh[k])), c = cells(), worst = key => Math.max(...o.map(key));
     let d = V.dp, why = 'uplink fits at the live-play split';
     if (worst(q => q.ul) > ulCap(V.dp)) {
       if (o.every(q => dlOK(q, V.db))) { d = V.db; why = `forecast uplink ${f(worst(q => q.ul))} > ${f(ulCap(V.dp))} Gbps and downlink still fits`; }
@@ -101,12 +101,12 @@
     if (S.override === 'play') return { ...full, d: V.dp, why: 'war room: live-play profile', tilt: 'inward (bowl rim)' };
     if (S.override === 'break') return { ...full, d: V.db, why: 'war room: innings-break profile' };
     if (S.override === 'egress') return { ...full, d: V.dp, why: 'war room: egress profile, everything awake' };
-    const est = S.fc.slice(0, 2), bk = [brkAt(S.i), brkAt(S.i + 1)]; if ($('guard').checked) { est.push(S.y[S.i - 1]); bk.push(brkAt(S.i - 1)); }
-    const p = $('useF').checked ? decide(est, bk) : decide([S.y[S.i - 1]], [brkAt(S.i - 1)]);
+    const est = S.fc.slice(0, 2), bk = [brkAt(S.i), brkAt(S.i + 1)], sh = [0, 0], was = S.sh[S.i - 1] || 0; if ($('guard').checked) { est.push(S.y[S.i - 1]); bk.push(brkAt(S.i - 1)); sh.push(was); }
+    const p = $('useF').checked ? decide(est, bk, sh) : decide([S.y[S.i - 1]], [brkAt(S.i - 1)], [was]);
     if (!$('useF').checked) p.why = 'forecast off: reacting to the last epoch. ' + p.why; return p;
   }
-  function outcome(a, brk, p) {
-    const o = offered(a, brk), L = (g, n, c) => n > 0 ? g / (n * c) : (g > 0 ? 9 : 0), l = { b5: L(o.z[0].g5, p.b5, c5(p.d)), b4: L(o.z[0].g4, p.b4, c4()), o5: L(o.z[1].g5, p.o5, c5(p.d)), o4: L(o.z[1].g4, p.o4, c4()) };
+  function outcome(a, brk, p, sh = 0) {
+    const o = offered(a, brk, sh), L = (g, n, c) => n > 0 ? g / (n * c) : (g > 0 ? 9 : 0), l = { b5: L(o.z[0].g5, p.b5, c5(p.d)), b4: L(o.z[0].g4, p.b4, c4()), o5: L(o.z[1].g5, p.o5, c5(p.d)), o4: L(o.z[1].g4, p.o4, c4()) };
     const g = { b5: o.z[0].g5, b4: o.z[0].g4, o5: o.z[1].g5, o4: o.z[1].g4 }; let sv = 0; for (const k in g) sv += g[k] / Math.max(1, l[k]);
     return { o, l, served: o.dl ? sv / o.dl : 1, ul: o.ul / ulCap(p.d), awake: p.b5 + p.b4 + p.o5 + p.o4, over: Math.max(...Object.values(l)) > V.load + .011 };
   }
@@ -115,12 +115,13 @@
     E.use(S.name);
     if (S.i >= S.y.length) { stop(); return say(clock(S.mins[S.mins.length - 1]), 'Match day complete.'); }
     let a = S.y[S.i].slice(); if (S.hold > 0) { a = a.map(v => v * S.mult); S.hold--; if (!S.hold) S.mult = 1; }
-    if (S.gate > 0) { const m = a[0] * .25; a = [a[0] - m, a[1] + m]; S.gate--; }
+    let sh = 0; if (S.gate > 0) { const m = a[0] * .25; a = [a[0] - m, a[1] + m]; sh = .25; S.gate--; }
+    S.sh[S.i] = sh; S.pend = [];
     S.y[S.i] = a;                                                                // what the counters will report
     const b = brkAt(S.i), p = S.plan, full = cells();
     // plans may name more cells than survive a CoW failure
     const cl = q => ({ ...q, b5: Math.min(q.b5, full.b5), b4: Math.min(q.b4, full.b4), o5: Math.min(q.o5, full.o5), o4: Math.min(q.o4, full.o4) });
-    const r = outcome(a, b, cl(p)), re = outcome(a, b, cl(decide([S.y[S.i - 1]], [brkAt(S.i - 1)]))), fx = outcome(a, b, { ...full, d: V.dp });
+    const r = outcome(a, b, cl(p), sh), re = outcome(a, b, cl(decide([S.y[S.i - 1]], [brkAt(S.i - 1)], [S.sh[S.i - 1] || 0])), sh), fx = outcome(a, b, { ...full, d: V.dp }, sh);
     const cap = siteCap(1), hb = hotspot(Math.max(0, (r.o.z[0].g5 + r.o.z[0].g4) * cap.reduce((x, y) => x + y) / Math.max(.01, (full.b5 * c5(V.dp) + full.b4 * c4())))), ms = E.measure(hb, cap);
     if ($('useB').checked) S.bco.step(ms);
     S.ring = E.plantLoad(S.bco.x, hb, cap); S.ring0 = E.plantLoad(new Float64Array(22), hb, cap);
@@ -138,11 +139,13 @@
   $('useF').onchange = $('guard').onchange = () => { S.plan = plan(); render(); };
   document.querySelectorAll('[data-ov]').forEach(b => b.onclick = () => { S.override = b.dataset.ov; say(clock(S.mins[Math.min(S.i, S.mins.length - 1)]), 'War room profile: ' + b.textContent); S.plan = plan(); render(); });
   document.querySelectorAll('[data-ev]').forEach(b => b.onclick = () => {
-    const t = clock(S.mins[Math.min(S.i, S.mins.length - 1)]);
-    if (b.dataset.ev === 'wicket') { S.mult = 1 + (+$('spike').value) / 100; S.hold = 2; say(t, `Injected: demand +${$('spike').value}% for 2 epochs (the forecast does not know)`); }
-    if (b.dataset.ev === 'gate') { S.gate = 3; say(t, 'Injected: 25% of bowl users move to the gates for 3 epochs'); }
-    if (b.dataset.ev === 'cow') { S.cow1 = !S.cow1; say(t, 'CoW 1 ' + (S.cow1 ? 'restored' : 'failed')); S.plan = plan(); }
-    render();
+    if (!S || S.i >= S.y.length) return;
+    const t = clock(S.mins[S.i]), ev = b.dataset.ev, spike = Math.max(-100, Math.min(500, parseFloat($('spike').value) || 0));
+    let name = '', msg = '';
+    if (ev === 'wicket') { $('spike').value = spike; S.mult = 1 + spike / 100; S.hold = 2; name = `Wicket ${spike >= 0 ? '+' : ''}${spike}%`; msg = `demand ${spike >= 0 ? '+' : ''}${spike}% for the next 2 steps. The model finds out one step later.`; }
+    if (ev === 'gate') { S.gate = 3; name = 'Gate rush'; msg = '25% of bowl users move outside for the next 3 steps. Total users stay the same: watch the Outside bars.'; }
+    if (ev === 'cow') { S.cow1 = !S.cow1; name = S.cow1 ? 'CoW 1 back' : 'CoW 1 down'; msg = S.cow1 ? 'CoW 1 restored.' : 'CoW 1 failed. Capacity drops, users do not: watch the Outside bars.'; S.flash = true; S.plan = plan(); }
+    S.marks.push({ i: S.i, t: name }); S.pend.push(`${name}: ${msg}`); say(t, `Injected: ${name}, ${msg}`); render();
   });
 
   /* ---------- drawing ---------- */
@@ -154,7 +157,7 @@
     for (let g = 0; g <= 4; g++) { const v = top * g / 4; s += `<line x1="${L}" x2="${w - Rr}" y1="${Y(v)}" y2="${Y(v)}" class="grid"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${v >= 1000 ? f(v / 1000) + 'k' : f(v, dg)}</text>`; }
     if (band && band[0] >= 0) s += `<rect x="${X(band[0])}" y="${T}" width="${Math.max(2, X(band[1]) - X(band[0]))}" height="${h - B - T}" class="band"/>`;
     const st = Math.max(1, Math.ceil(x.length / 10)); x.forEach((t, k) => { if (k % st === 0) s += `<text x="${X(k)}" y="${h - 6}" text-anchor="middle">${t}</text>`; });
-    marks.forEach(m => { if (m.y != null) s += `<line x1="${L}" x2="${w - Rr}" y1="${Y(m.y)}" y2="${Y(m.y)}" stroke="${m.c}" stroke-dasharray="5 4"/><text x="${w - Rr}" y="${Y(m.y) - 4}" text-anchor="end" style="fill:${m.c}">${m.t}</text>`; if (m.x != null) s += `<line x1="${X(m.x)}" x2="${X(m.x)}" y1="${T}" y2="${h - B}" stroke="#888" stroke-dasharray="2 3"/>`; });
+    marks.forEach(m => { if (m.y != null) s += `<line x1="${L}" x2="${w - Rr}" y1="${Y(m.y)}" y2="${Y(m.y)}" stroke="${m.c}" stroke-dasharray="5 4"/><text x="${w - Rr}" y="${Y(m.y) - 4}" text-anchor="end" style="fill:${m.c}">${m.t}</text>`; if (m.x != null && m.x >= 0) s += `<line x1="${X(m.x)}" x2="${X(m.x)}" y1="${T}" y2="${h - B}" stroke="${m.c || '#888'}" stroke-dasharray="2 3"/>` + (m.t && m.y == null ? `<text x="${X(m.x) + (m.x > x.length * .85 ? -4 : 4)}" y="${T + 10 + 13 * (m.row || 0)}" text-anchor="${m.x > x.length * .85 ? 'end' : 'start'}" style="fill:${m.c};font-weight:600">${m.t}</text>` : ''); });
     series.forEach(q => { let d = '', up = true; q.y.forEach((v, k) => { if (v == null) { up = true; return; } d += (up ? 'M' : 'L') + f(X(k)) + ' ' + f(Y(v)); up = false; }); s += `<path d="${d}" fill="none" stroke="${q.c}" stroke-width="${q.w || 2}" ${q.dash ? 'stroke-dasharray="6 4"' : ''}/>`; if (q.dots) q.y.forEach((v, k) => { if (v != null) s += `<circle cx="${f(X(k))}" cy="${f(Y(v))}" r="4" fill="#fff" stroke="${q.c}" stroke-width="2"/>`; }); });
     el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" role="img">${s}</svg><div class="legend">${series.map(q => `<span><b style="background:${q.c}"></b>${q.n}</span>`).join('')}</div>`;
   }
@@ -168,9 +171,16 @@
     // three overlaid curves on one chart, each can be hidden
     const peakU = v => v.reduce((m, q) => q == null ? m : Math.max(m, q), 0), ymax = Math.max(z.u, peakU(S.y.map(r => (r[0] + r[1]) * u)), peakU(fut), peakU(one));
     const curves = [['sOne', 'What it had said 15 min ahead', COL.alt, one, 2.5, 1, 0], ['sAct', 'Measured users', COL.act, act, 2.5, 0, 0], ['sFut', 'CNN-LSTM, next 2 h (live)', COL.fc, fut, 3.5, 0, 1]].filter(c => $(c[0]).checked);
-    chart($('cMain'), { x: sl(x), band: [a0 - from, a1 - from], ymax, marks: [{ y: z.u, c: '#8a8f98', t: `Planned peak ${Math.round(z.u).toLocaleString()}` }, { x: done < n ? done - from : null }], series: curves.map(([, t, c, y, w, dash, dots]) => ({ n: t, c, y: sl(y), w, dash, dots })) });
+    const total = q => q[0] + q[1], d0 = S.y.findIndex((q, k) => k < done && Math.abs(total(q) - total(S.y0[k])) > 1e-6);
+    $('lgGhost').hidden = d0 < 0; if (d0 >= 0) curves.push([0, 'Without the injection', '#b45309', S.y0.map((q, k) => k >= d0 - 1 && k < done ? total(q) * u : null), 3, 0, 1]);
+    chart($('cMain'), { x: sl(x), band: [a0 - from, a1 - from], ymax, marks: [{ y: z.u, c: '#8a8f98', t: `Planned peak ${Math.round(z.u).toLocaleString()}` }, { x: done < n ? done - from : null }, ...S.marks.map((m, k) => ({ x: m.i - from, t: m.t, c: '#7c3aed', row: k % 4 }))], series: curves.map(([, t, c, y, w, dash, dots]) => ({ n: t, c, y: sl(y), w, dash, dots })) });
     const er = S.rows.reduce((q, r) => { const a = S.y[r.i], t = a[0] + a[1], l = S.y[r.i - 1]; q[0] += Math.abs(r.f1[0] + r.f1[1] - t); q[1] += Math.abs(l[0] + l[1] - t); q[2] += t; return q; }, [0, 0, 0]);
     $('err').innerHTML = er[2] ? `Error so far, 15 min ahead: <b style="color:${COL.alt}">CNN-LSTM ${f(er[0] / er[2] * 100)}%</b> vs <b>repeating the last value ${f(er[1] / er[2] * 100)}%</b>` : 'Blue is the forecast made 15 min earlier: compare it with black.';
+    const over = done >= n;
+    $('pend').innerHTML = over ? '<b>Match day over. Press Reset to inject again.</b>' : S.pend.length ? S.pend.join('<br>') + '<br><b>Takes effect when you press Step 15 min.</b>' : 'Click an event, then Step 15 min.';
+    $('pend').classList.toggle('on', S.pend.length > 0 || over);
+    document.querySelectorAll('[data-ev]').forEach(b => b.disabled = over); $('step').disabled = $('play').disabled = over;
+    $('loads').classList.remove('flash'); if (S.flash) { void $('loads').offsetWidth; $('loads').classList.add('flash'); if (!S.pend.length) S.flash = false; }
     const last = S.rows[S.rows.length - 1], p = S.plan, c = cells();
     $('now').textContent = done < n ? clock(S.mins[done]) : 'END';
     const nx = done < n ? offered(S.fc[0], brkAt(done)) : null, pk = done < n ? S.fc.reduce((m, r, k) => r[0] + r[1] > m[0] ? [r[0] + r[1], k] : m, [0, 0]) : null;
