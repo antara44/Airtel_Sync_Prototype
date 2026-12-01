@@ -1,0 +1,72 @@
+[
+ {
+  "date": "2013-11-02",
+  "ko": "20:45",
+  "att": 44261,
+  "name": "Milan-Fiorentina",
+  "comp": "league"
+ },
+ {
+  "date": "2013-11-09",
+  "ko": "20:45",
+  "att": 38933,
+  "name": "Inter-Livorno",
+  "comp": "league"
+ },
+ {
+  "date": "2013-11-15",
+  "ko": "20:45",
+  "att": 49000,
+  "name": "Italy-Germany",
+  "comp": "international"
+ },
+ {
+  "date": "2013-11-23",
+  "ko": "20:45",
+  "att": 34848,
+  "name": "Milan-Genoa",
+  "comp": "league"
+ },
+ {
+  "date": "2013-12-01",
+  "ko": "15:00",
+  "att": 43706,
+  "name": "Inter-Sampdoria",
+  "comp": "league"
+ },
+ {
+  "date": "2013-12-04",
+  "ko": "21:00",
+  "att": 12714,
+  "name": "Inter-Trapani",
+  "comp": "cup"
+ },
+ {
+  "date": "2013-12-08",
+  "ko": "20:45",
+  "att": 33732,
+  "name": "Inter-Parma",
+  "comp": "league"
+ },
+ {
+  "date": "2013-12-11",
+  "ko": "20:45",
+  "att": 61744,
+  "name": "Milan-Ajax",
+  "comp": "international"
+ },
+ {
+  "date": "2013-12-16",
+  "ko": "20:45",
+  "att": 37987,
+  "name": "Milan-Roma",
+  "comp": "league"
+ },
+ {
+  "date": "2013-12-22",
+  "ko": "20:45",
+  "att": 79311,
+  "name": "Inter-Milan derby",
+  "comp": "league"
+ }
+]
