@@ -160,7 +160,7 @@ if __name__ == "__main__":
     for pre, sd in (("net.", net.state_dict()), ("sae.", sae.e.state_dict())):
         for k, v in sd.items():
             W[pre + k] = [len(buf) // 4, list(v.shape)]; buf += v.numpy().astype("<f4").tobytes()
-    web = R / "docs"; web.mkdir(exist_ok=True)
+    (R / "runs").mkdir(exist_ok=True)
     ev = {n: dict(mins=e[0].tolist(), y=e[1].round(2).tolist(), b=e[2].round(2).tolist()) for n, e in EV.items()}
     p, _, X = predict(final, test[-1])
     c = M.context(test[-1]["att"], test[-1]["comp"], test[-1]["t0"])
@@ -169,5 +169,5 @@ if __name__ == "__main__":
                 matches=[{k: v for k, v in m.items() if k != "t0"} | dict(test=m["t0"] >= M.SPLIT, wknd=bool(m["t0"].dayofweek >= 5)) for m in ms], results=res)
     lc = R / "artifacts" / "live_cells.json"
     if lc.exists(): meta["cells"] = json.load(open(lc))
-    (web / "model.js").write_text("window.MODEL=" + json.dumps(meta) + ";\nwindow.MODEL.bin='" + base64.b64encode(buf).decode() + "';\n")
+    (R / "runs" / "old_model.js").write_text("window.MODEL=" + json.dumps(meta) + ";\nwindow.MODEL.bin='" + base64.b64encode(buf).decode() + "';\n")
     print("exported", len(buf) // 4, "weights")

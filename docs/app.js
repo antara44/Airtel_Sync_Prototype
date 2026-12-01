@@ -4,7 +4,7 @@
 
   /* ---------- parameters: everything editable, all have defaults ---------- */
   const P = {
-    Crowd: [['fans', 'Fans in stadium', 100000, 1000], ['share', 'Airtel share', .4, .01], ['p5', '5G phones', .7, .01], ['active', 'Online at peak', .18, .01], ['r5', 'Mbps per 5G user', 5, .5], ['r4', 'Mbps per 4G user', 3, .5], ['bowl', 'Bowl share (0 = learned)', .8, .05]],
+    Crowd: [['fans', 'Fans in stadium', 100000, 1000], ['share', 'Airtel share', .4, .01], ['p5', '5G phones', .7, .01], ['active', 'Online at peak', .18, .01], ['r5', 'Mbps per 5G user', 5, .5], ['r4', 'Mbps per 4G user', 3, .5], ['bowl', 'Bowl share (0 = learned)', .8, .05], ['noise', 'Crowd variation per step (simulated)', M.noise, .02], ['seed', 'Variation seed', 1, 1]],
     'Match clock': [['t0', 'First ball (min after 00:00)', 1050, 15], ['d0', 'Innings 1 (min)', 210, 15], ['d1', 'Innings break (min)', 30, 15], ['d2', 'Innings 2 (min)', 90, 15]],
     Radio: [['b5', '5G MHz', 100, 10], ['eta5', '5G η (bps/Hz)', 10, .1], ['b4', '4G MHz', 70, 5], ['eta4', '4G η (bps/Hz)', 2.5, .1], ['load', 'Load ceiling', .8, .05], ['attach', '5G attach success', 1, .05]],
     'Cells (5G / 4G)': [['in5', 'In-bowl 5G', 16, 1], ['in4', 'In-bowl 4G', 27, 1], ['vip5', 'VIP 5G', 1, 1], ['mac5', 'Macro 5G', 8, 1], ['mac4', 'Macro + small cell 4G', 12, 1], ['con5', 'Concourse 5G', 4, 1], ['con4', 'Concourse 4G', 1, 1], ['cow15', 'CoW 1 5G', 2, 1], ['cow14', 'CoW 1 4G', 4, 1], ['cow25', 'CoW 2 5G', 1, 1], ['cow24', 'CoW 2 4G', 3, 1], ['m64', 'M6 4G', 2, 1]],
@@ -24,8 +24,8 @@
     V[k] = v; e.target.classList.toggle('mod', v !== DEF[k]); start();
   });
   $('defaults').onclick = () => { for (const k in DEF) { V[k] = DEF[k]; const el = $('p_' + k); el.value = V[k]; el.classList.remove('mod'); } start(); };
-  M.matches.forEach(m => { if (m.test) $('src').add(new Option(`${m.name} (${m.att.toLocaleString()}), held out`, m.name)); $('bm').add(new Option(`${m.name} ${m.date}${m.test ? ' · held out' : ' · training'}`, m.name)); });
-  $('src').value = 'Milan-Roma'; $('bm').value = 'Inter-Milan derby';
+  M.matches.forEach(m => { $('src').add(new Option(`${m.name} (${m.att.toLocaleString()})`, m.name)); $('bm').add(new Option(`${m.name} ${m.date}`, m.name)); });
+  $('src').value = 'Inter-Milan derby'; $('bm').value = 'Inter-Milan derby';
 
   /* ---------- simulation state ---------- */
   let S = null, timer = null;
@@ -33,13 +33,22 @@
   const dur = () => [V.d0, V.d1, V.d2];
   const toUsers = () => V.share * V.active / E.peakPerFan;                       // activity -> concurrent Airtel users
 
-  function start() {
-    stop();
-    const src = M.matches.find(m => m.name === $('src').value), w = E.warp(M.events[src.name], dur());
+  let token = 0;
+  async function start() {
+    stop(); const my = ++token, name = $('src').value;
+    try { await E.load(name); } catch (e) { $('now').textContent = e.message; return; }
+    if (my === token) begin(name);
+  }
+  function begin(name) {
+    const src = M.matches.find(m => m.name === name), w = E.warp(E.use(name).event, dur());
     // real held-out match, re-timed to the cricket clock and scaled by attendance
-    const g = V.fans / src.att, y = w.ex.map((r, i) => r.map((v, z) => Math.max(0, w.base[i][z] + v * g)));
+    const g = V.fans / src.att, rnd = E.rng(Math.round(V.seed) * 7919 + 13), sg = V.noise * Math.sqrt(.85),
+      gauss = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
+    let e = 0;
+    // stretching smooths a real crowd, so variation of the measured real size is added back
+    const y = w.ex.map((r, i) => { e = .7 * e + sg * gauss(); return r.map((v, z) => Math.max(0, w.base[i][z] + v * g) * Math.exp(e)); });
     const ph = E.phases(w.mins, dur());
-    S = { ...w, y, ph, i: M.past + 4, mult: 1, hold: 0, gate: 0, cow1: true, override: 'auto', log: [], rows: [], used: {}, ctx: E.context(V.fans, $('comp').value, true, V.t0 / 60) };
+    S = { ...w, name, y, ph, i: M.past + 4, mult: 1, hold: 0, gate: 0, cow1: true, override: 'auto', log: [], rows: [], used: {}, ctx: E.context(V.fans, $('comp').value, true, V.t0 / 60) };
     S.bco = new E.BCO(22, { a: V.a, K: Math.max(1, Math.round(V.K)), delta: V.delta, mode: $('mode').value, seed: 7 });
     // rehearsal (league-match rehearsals): bandit learns on a typical 60%-load bowl
     const c = siteCap(1); for (let k = 0; k < V.reh; k++) S.bco.step(E.measure(hotspot(c.reduce((a, b) => a + b) * .6), c));
@@ -57,7 +66,7 @@
     const b = [], ph = S.ph.map(p => p.slice()); for (let k = 0; k < i + M.tau; k++) { b.push(base(k)); ph.forEach(p => { if (p[k] === undefined) p[k] = 0; }); }
     return { b, ph };
   }
-  function fc() { const { b, ph } = pad(S.i); return E.forecast(S.i, S.y, b, ph, V.fans, S.ctx); }
+  function fc() { E.use(S.name); const { b, ph } = pad(S.i); return E.forecast(S.i, S.y, b, ph, V.fans, S.ctx); }
 
   /* activity [bowl,outside] -> Gbps per zone and layer (capacity arithmetic) */
   function offered(a, brk) {
@@ -102,6 +111,8 @@
     return { o, l, served: o.dl ? sv / o.dl : 1, ul: o.ul / ulCap(p.d), awake: p.b5 + p.b4 + p.o5 + p.o4, over: Math.max(...Object.values(l)) > V.load + .011 };
   }
   function step() {
+    if (!S) return;
+    E.use(S.name);
     if (S.i >= S.y.length) { stop(); return say(clock(S.mins[S.mins.length - 1]), 'Match day complete.'); }
     let a = S.y[S.i].slice(); if (S.hold > 0) { a = a.map(v => v * S.mult); S.hold--; if (!S.hold) S.mult = 1; }
     if (S.gate > 0) { const m = a[0] * .25; a = [a[0] - m, a[1] + m]; S.gate--; }
@@ -149,7 +160,7 @@
   }
   const tile = (k, v, n, bad) => `<div class="tile ${bad ? 'bad' : ''}"><span>${k}</span><strong>${v}</strong><em>${n}</em></div>`;
   function render() {
-    const u = toUsers(), n = S.y.length, done = S.i, x = S.mins.map(clock), from = M.past - 2, sl = a => a.slice(from);
+    if (!S) return; E.use(S.name); const u = toUsers(), n = S.y.length, done = S.i, x = S.mins.map(clock), from = M.past - 2, sl = a => a.slice(from);
     const act = S.y.map((r, k) => k < done ? (r[0] + r[1]) * u : null), fut = S.y.map(() => null), one = S.y.map(() => null);
     if (done < n) S.fc.forEach((r, k) => { if (done + k < n) fut[done + k] = (r[0] + r[1]) * u; });
     S.rows.forEach(r => one[r.i] = (r.f1[0] + r.f1[1]) * u);
@@ -158,6 +169,8 @@
     const peakU = v => v.reduce((m, q) => q == null ? m : Math.max(m, q), 0), ymax = Math.max(z.u, peakU(S.y.map(r => (r[0] + r[1]) * u)), peakU(fut), peakU(one));
     const curves = [['sOne', 'What it had said 15 min ahead', COL.alt, one, 2.5, 1, 0], ['sAct', 'Measured users', COL.act, act, 2.5, 0, 0], ['sFut', 'CNN-LSTM, next 2 h (live)', COL.fc, fut, 3.5, 0, 1]].filter(c => $(c[0]).checked);
     chart($('cMain'), { x: sl(x), band: [a0 - from, a1 - from], ymax, marks: [{ y: z.u, c: '#8a8f98', t: `Planned peak ${Math.round(z.u).toLocaleString()}` }, { x: done < n ? done - from : null }], series: curves.map(([, t, c, y, w, dash, dots]) => ({ n: t, c, y: sl(y), w, dash, dots })) });
+    const er = S.rows.reduce((q, r) => { const a = S.y[r.i], t = a[0] + a[1], l = S.y[r.i - 1]; q[0] += Math.abs(r.f1[0] + r.f1[1] - t); q[1] += Math.abs(l[0] + l[1] - t); q[2] += t; return q; }, [0, 0, 0]);
+    $('err').innerHTML = er[2] ? `Error so far, 15 min ahead: <b style="color:${COL.alt}">CNN-LSTM ${f(er[0] / er[2] * 100)}%</b> vs <b>repeating the last value ${f(er[1] / er[2] * 100)}%</b>` : 'Blue is the forecast made 15 min earlier: compare it with black.';
     const last = S.rows[S.rows.length - 1], p = S.plan, c = cells();
     $('now').textContent = done < n ? clock(S.mins[done]) : 'END';
     const nx = done < n ? offered(S.fc[0], brkAt(done)) : null, pk = done < n ? S.fc.reduce((m, r, k) => r[0] + r[1] > m[0] ? [r[0] + r[1], k] : m, [0, 0]) : null;
@@ -180,32 +193,33 @@
   }
 
   /* ---------- backtest tab ---------- */
-  const TPL = E.template();
+  let bLoaded = '';
   function back() {
-    const m = M.matches.find(q => q.name === $('bm').value), ev = M.events[m.name], att = +$('ba').value || m.att, comp = $('bc').value, n = ev.mins.length, ph = E.phases(ev.mins, M.foot);
+    if (bLoaded !== $('bm').value) return;
+    const fo = E.use(bLoaded), TPL = fo.tpl;
+    const m = M.matches.find(q => q.name === $('bm').value), ev = fo.event, att = +$('ba').value || m.att, comp = $('bc').value, n = ev.mins.length, ph = E.phases(ev.mins, M.foot);
     $('bt').min = M.past; $('bt').max = n - M.tau; const i = +$('bt').value, [hh, mm] = m.ko.split(':').map(Number), tm = k => { const t = hh * 60 + mm + k; return String(Math.floor(t / 60) % 24).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
     const ctx = E.context(att, comp, m.wknd, hh), p = E.forecast(i, ev.y, ev.b, ph, att, ctx), sum = r => r[0] + r[1], N = () => Array(n).fill(null), fc = N(), ps = N(), tp = N(); let e = [0, 0, 0], d = 0;
     p.forEach((r, k) => { const y = ev.y[i + k], t = ev.b[i + k].map((b, z) => b + TPL[i + k][z] * att), q = ev.y[i - 1]; fc[i + k] = sum(r); ps[i + k] = sum(q); tp[i + k] = sum(t); for (let z = 0; z < 2; z++) { e[0] += Math.abs(r[z] - y[z]); e[1] += Math.abs(q[z] - y[z]); e[2] += Math.abs(t[z] - y[z]); d += y[z]; } });
     const fr = M.past - 2, sl = a => a.slice(fr);
     chart($('cBack'), { x: sl(ev.mins.map(tm)), band: [ev.mins.indexOf(45) - fr, ev.mins.indexOf(60) - fr], marks: [{ x: i - fr }], series: [{ n: 'Actual (Telecom Italia)', c: COL.act, y: sl(ev.y.map(sum)) }, { n: 'CNN-LSTM', c: COL.fc, y: sl(fc), w: 3 }, { n: 'Persistence', c: COL.alt, y: sl(ps), dash: 1 }, { n: 'Attendance template', c: COL.tpl, y: sl(tp), dash: 1 }] });
-    $('bi').textContent = tm(ev.mins[i]); $('bs').innerHTML = tile('CNN-LSTM error, this 2 h', f(e[0] / d * 100) + '%', 'weighted absolute') + tile('Persistence', f(e[1] / d * 100) + '%', 'last value held') + tile('Attendance template', f(e[2] / d * 100) + '%', 'mean match × attendance') + tile('SAE context code', f(E.encode(ctx), 3), m.test ? 'held-out match: never trained on' : 'training match: optimistic', !m.test);
+    $('bi').textContent = tm(ev.mins[i]); $('bs').innerHTML = tile('CNN-LSTM error, this 2 h', f(e[0] / d * 100) + '%', 'weighted absolute') + tile('Persistence', f(e[1] / d * 100) + '%', 'last value held') + tile('Attendance template', f(e[2] / d * 100) + '%', 'mean match × attendance') + tile('SAE context code', f(E.encode(ctx), 3), 'model never trained on this match');
   }
-  function bsel() { const m = M.matches.find(q => q.name === $('bm').value); $('ba').value = m.att; $('bc').value = m.comp; $('bt').min = M.past; $('bt').max = 65; $('bt').value = 31; back(); }
+  async function bsel() { const want = $('bm').value; await E.load(want); if (want !== $('bm').value) return; bLoaded = want; const m = M.matches.find(q => q.name === $('bm').value); $('ba').value = m.att; $('bc').value = m.comp; $('bt').min = M.past; $('bt').max = 65; $('bt').value = 31; back(); }
   $('bm').onchange = bsel; $('bt').oninput = $('ba').onchange = $('bc').onchange = back;
 
   /* ---------- evidence tab ---------- */
-  const Sx = R.summary, G = R.gate, C = window.CELLRES;
-  $('gate').innerHTML = [['Beats persistence', G.beats_persistence, `${f(Sx['CNN-LSTM'].wape)}% vs ${f(Sx.Persistence.wape)}%`], ['Beats ordinary-day profile', G.beats_profile, `vs ${f(Sx['Ordinary-day profile'].wape)}%`], ['Break error ≤ 25%, 1 h ahead', G.break_error_ok, `median ${f(Sx['CNN-LSTM'].brk)}%`]].map(([a, b, c]) => tile((b ? '✓ ' : '✗ ') + a, c, b ? 'pass' : 'fail', !b)).join('') + tile('Go-live gate', G.pass ? 'PASS' : 'FAIL', '4 held-out matches', !G.pass);
-  $('tTest').innerHTML = '<tr><th>Model</th><th>2 h window</th><th>15 min ahead</th><th>1 h ahead</th><th>Break, median</th></tr>' + Object.entries(Sx).map(([k, v]) => `<tr><td>${k}</td>${['wape', 'wape_1', 'wape_4', 'brk'].map(q => `<td>${f(v[q])}%</td>`).join('')}</tr>`).join('');
-  $('tMatch').innerHTML = '<tr><th>Held-out match</th><th>Fans</th><th>CNN-LSTM</th><th>Persistence</th><th>Break error</th></tr>' + Object.entries(R.test).map(([k, v]) => `<tr><td>${k}</td><td>${M.matches.find(m => m.name === k).att.toLocaleString()}</td><td>${f(v['CNN-LSTM'].wape)}%</td><td>${f(v.Persistence.wape)}%</td><td>${f(v['CNN-LSTM'].brk)}%</td></tr>`).join('');
+  const Sx = R.summary, C = window.CELLRES, NM = { model: 'CNN-LSTM', persistence: 'Last value', template: 'Attendance template', profile: 'Ordinary day' };
+  $('gate').innerHTML = R.gate.map(g => tile((g.ok ? '✓ ' : '✗ ') + g.name.slice(3), g.value, g.ok ? 'pass' : 'fail', !g.ok)).join('') + tile('Go-live gate', R.gate_pass ? 'PASS' : 'FAIL', '10 matches, each held out in turn', !R.gate_pass);
+  $('tTest').innerHTML = '<tr><th>Method</th><th>2 h window</th><th>15 min ahead</th><th>1 h ahead</th><th>Break, median</th></tr>' + Object.keys(NM).map(k => `<tr><td>${NM[k]}</td>${['h2', 'm15', 'h1', 'brk'].map(q => `<td>${f(Sx[k][q])}%</td>`).join('')}</tr>`).join('');
+  $('tMatch').innerHTML = '<tr><th>Held-out match</th><th>Fans</th><th>CNN-LSTM</th><th>Template</th><th>Last value</th><th>15 min</th><th>Break</th><th>Reacts</th></tr>' + R.folds.map(r => `<tr><td>${r.match}</td><td>${r.att.toLocaleString()}</td><td>${f(r.err.model.h2)}%</td><td>${f(r.err.template.h2)}%</td><td>${f(r.err.persistence.h2)}%</td><td>${f(r.err.model.m15)}%</td><td>${f(r.err.model.brk)}%</td><td>${f(r.react15 * 100, 0)}%</td></tr>`).join('');
   $('tT1').innerHTML = '<tr><th>Model</th><th>J / F</th><th>MSE</th><th>Max abs error</th></tr>' + C.table1.map(r => `<tr><td>${r.model}</td><td>${r.J ? r.J + ' / ' + r.F : ''}</td><td>${f(r.mse, 4)}</td><td>${f(r.max_abs, 3)}</td></tr>`).join('');
   const win = C.cells.filter(c => c.mse < c.mse_persist).length;
   $('cellt').innerHTML = `<b>${win} of ${C.cells.length}</b> per-cell ARENA networks beat persistence on the last 40% of days.`;
   $('tCell').innerHTML = '<tr><th>Live cell</th><th>ARENA MSE</th><th>Persistence MSE</th><th>RB error</th><th>ñ: users to saturate</th><th>Fit R²</th></tr>' + C.cells.map(c => `<tr><td>${c.cell}</td><td>${f(c.mse, 4)}</td><td>${f(c.mse_persist, 4)}</td><td>${f(c.mae_rb)} pts</td><td>${c.n_tilde ? f(c.n_tilde, 0) : ''}</td><td>${f(c.r2, 2)}</td></tr>`).join('');
-  $('cv').innerHTML = '<tr><th>Augmented copies</th><th>Training passes</th><th>Error</th></tr>' + R.cv.map(r => `<tr><td>${r.aug}</td><td>${r.epochs}</td><td>${f(r.wape)}%${r.wape === R.chosen.wape ? ' ← chosen' : ''}</td></tr>`).join('');
-  $('parity').textContent = E.parity().toExponential(1);
+  $('cv').innerHTML = '<tr><th>Configuration</th><th>Error, 2 h</th><th>Reacts</th></tr>' + Object.entries(R.tuning).map(([k, r]) => `<tr><td>${k}${k === R.chosen ? ' ← chosen' : ''}</td><td>${f(r.h2)}%</td><td>${f(r.react15 * 100, 0)}%</td></tr>`).join('');
 
   document.querySelectorAll('nav button').forEach(b => b.onclick = () => { document.querySelectorAll('nav button').forEach(q => q.classList.toggle('on', q === b)); document.querySelectorAll('main > section').forEach(s => s.hidden = s.id !== b.dataset.t); if (b.dataset.t === 'live') render(); else if (b.dataset.t === 'back') back(); });
   window.onresize = () => { render(); if (!$('back').hidden) back(); };
-  start(); bsel(); window.APP = { V, step, start, get S() { return S; } };
+  start().then(() => { if (S) { E.use(S.name); $('parity').textContent = E.parity().toExponential(1); } }); bsel(); window.APP = { V, step, start, get S() { return S; } };
 })();

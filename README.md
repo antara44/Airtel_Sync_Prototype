@@ -6,17 +6,18 @@ The intelligence layer: **CNN-LSTM predictive provisioning + Bandit Convex Optim
 
 ## Results
 
-Held-out test: 4 San Siro matches never used in training or tuning. Weighted absolute error over the 2 h window.
+Leave-one-match-out over 10 San Siro matches: each is predicted by a model that never saw it. Weighted absolute error, mean over matches.
 
-| Model | 2 h window | 15 min ahead | Break error (median) |
-|---|---|---|---|
-| CNN-LSTM (deployed) | 29.7% | 24.0% | 10.7% |
-| ARENA 2D-CNN | 28.2% | 20.7% | 5.1% |
-| Persistence | 55.7% | 21.1% | 9.3% |
-| Attendance-scaled template | 33.4% | 33.4% | 16.7% |
-| Ordinary-day profile | 72.1% | 71.6% | 87.5% |
+| Method | 2 h window | 15 min ahead | 1 h ahead | Break error (median) |
+|---|---|---|---|---|
+| **CNN-LSTM** | **19.1%** | **13.3%** | **17.9%** | 12.5% |
+| Attendance-scaled template | 27.2% | 27.2% | 27.3% | 9.4% |
+| Last value | 55.6% | 22.1% | 51.1% | 11.4% |
+| Ordinary day | 70.6% | 70.0% | 70.4% | 86.2% |
 
-The go-live gate (beat persistence and the ordinary-day profile over the window; median break error ≤ 25%) was written before the test was scored, and **passes**. Persistence is better 15 minutes ahead, and slightly better on the break.
+It beats the last value 15 min ahead in 10 of 10 matches and the template over 2 h in 8 of 10. It does **not** beat either on the break epoch itself. A sustained +20% surge passes 78% into the 15-minute forecast (earlier model: 35%).
+
+This is cross-validation, not a fresh test: four matches were scored once with an earlier model, and six helped choose the configuration. The gate in `scripts/06_retrain.py` was written before the run, and passes. The earlier model and its separate 4-match backtest are kept in `artifacts/match_model.pt` and `match_results.json`.
 
 On 22 live cells (14 LTE 1800, 8 NR 3500), CNN-LSTM beats LSTM, ConvLSTM and ARIMA, as in the paper's Table I, and the per-cell ARENA networks beat persistence on 22 of 22.
 
@@ -33,16 +34,18 @@ On 22 live cells (14 LTE 1800, 8 NR 3500), CNN-LSTM beats LSTM, ConvLSTM and ARI
 ## Differences from the paper
 
 - Its operator traces are private, so public data is used. Its Table I and figures are not expected to match numerically.
-- The deployed model is the paper's chosen CNN-LSTM with the autoencoder context code added, driven by match phases. The paper's 2D-CNN is trained as a comparison.
+- The deployed model is the paper's chosen CNN-LSTM with the autoencoder context code added, driven by match phases; it forecasts the change from the last measurement. The paper's 2D-CNN was compared with the earlier model only.
 - BCO defaults to the two-point estimator (paper's ref. 28) with several probes per epoch and per-site local feedback. Eq. 10's one-point form is selectable and is unstable at this scale.
-- Training augments matches by attendance gain (Section IV-A) and by time stretching, because cricket innings are longer than football halves.
+- Training augments matches with gain only loosely tied to attendance, noise, surges, arrival shifts, and time stretching, because cricket innings are longer than football halves.
 - Not reproduced: walk-forward retraining.
 
 ## Limits
 
 - The absolute user level is scaled to 40% share × 18% online; the model supplies timing, shape and zones.
 - The policy comparison and the 22-site BCO ring are simulated, not field evidence.
-- "Measured floor" was added after forecast-only provisioning did worse than reactive on the derby.
+- "Measured floor" was added after forecast-only provisioning with the earlier model did worse than reactive on the derby.
+- The demo adds simulated step-to-step crowd variation (11.6%, measured in the real matches), because time stretching smooths a real crowd.
+- Keeping every cell awake still gives the fewest overloads; the forecast's benefit is fewer cells awake.
 - CoW tilt is displayed but does not change simulated capacity.
 - No public cricket-stadium or Airtel counters exist, so this is trained on football and must be retrained on Airtel counters before real use.
 
@@ -53,8 +56,10 @@ On 22 live cells (14 LTE 1800, 8 NR 3500), CNN-LSTM beats LSTM, ConvLSTM and ARI
     python -m http.server 8765 --directory docs      # website only
     python -m pytest -q tests
     python scripts/03_train_cells.py                 # ~40 min CPU
-    python scripts/04_train_match.py                 # ~20 min CPU, also exports docs/model.js
+    python scripts/04_train_match.py                 # ~20 min CPU, earlier model
     python scripts/05_export_cells.py
+    python scripts/06_retrain.py                     # ~25 min CPU, live progress, resumable
+    python scripts/07_export_site.py                 # models -> docs/
 
 `scripts/01` and `02` rebuild `data/` from the raw sources (1.3 GB Milan; put Zenodo's Dataset_03.zip at `data_raw/z_Dataset_03.zip`).
 `docs/index.html` also opens directly from disk, without internet.

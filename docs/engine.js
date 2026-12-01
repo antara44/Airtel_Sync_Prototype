@@ -1,9 +1,19 @@
 /* Trained network inference + BCO + capacity arithmetic. No dependencies, no server. */
 (function () {
   const M = window.MODEL, E = window.ENGINE = {};
-  const raw = atob(M.bin), by = new Uint8Array(raw.length);
-  for (let i = 0; i < raw.length; i++) by[i] = raw.charCodeAt(i);
-  const F = new Float32Array(by.buffer);
+  let cur = null, F = null;                                  // active model: the one that never saw this match
+  const cache = {};
+  E.load = name => cache[name] = cache[name] || new Promise((ok, no) => {
+    if (window.FOLDS && FOLDS[name]) return ok();
+    const t = document.createElement('script'); t.src = 'models/' + M.files[name] + '?v=3'; t.onload = () => ok();
+    t.onerror = () => { delete cache[name]; no(new Error('could not load model for ' + name)); };
+    document.head.appendChild(t);
+  });
+  E.use = name => {
+    cur = FOLDS[name];
+    if (!cur.F) { const raw = atob(cur.bin), by = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) by[i] = raw.charCodeAt(i); cur.F = new Float32Array(by.buffer); delete cur.bin; }
+    F = cur.F; E.peakPerFan = cur.peak; return cur;
+  };
   const W = n => { const [o, s] = M.weights[n]; return F.subarray(o, o + s.reduce((a, b) => a * b, 1)); };
   const S = n => M.weights[n][1];
   const PAST = M.past, TAU = M.tau, N = PAST + TAU;
@@ -53,11 +63,11 @@
   }
   E.run = function (X, ctx) {                               // X: 11 x 24 -> 8 x 2 (normalised)
     const code = E.encode(ctx), H = lstm(conv('net.c.2', conv('net.c.0', [...X, new Float64Array(N).fill(code)])));
-    return H.slice(PAST).map(h => Array.from(dense('net.o', h)));
+    return H.slice(PAST).map(h => Array.from(dense('net.o', h)).map((v, z) => v + (cur.residual ? X[z][PAST - 1] : 0)));   // change from the last measurement
   };
   E.parity = () => {
-    const p = E.run(M.parity.x, M.parity.c); let d = 0;
-    p.forEach((r, i) => r.forEach((v, j) => d = Math.max(d, Math.abs(Math.max(0, v) - M.parity.y[i][j]))));
+    const p = E.run(cur.parity.x, cur.parity.c); let d = 0;
+    p.forEach((r, i) => r.forEach((v, j) => d = Math.max(d, Math.abs(Math.max(0, v) - cur.parity.y[i][j]))));
     return d;
   };
 
@@ -70,7 +80,7 @@
   };
   E.context = (att, comp, wknd, hour) => [att / M.att, +(comp === 'league'), +(comp === 'cup'), +(comp === 'international'), +wknd, hour / 24];
   E.forecast = function (i, y, b, ph, att, ctx) {           // y,b: arrays of [bowl, outside] activity; issue at epoch i
-    const s = M.scale, X = Array.from({ length: 11 }, () => new Float64Array(N));
+    const s = cur.scale, X = Array.from({ length: 11 }, () => new Float64Array(N));
     for (let t = 0; t < N; t++) {
       const k = i - PAST + t;
       for (let z = 0; z < 2; z++) { X[z][t] = t < PAST ? y[k][z] / s[z] : 0; X[2 + z][t] = b[k][z] / s[z]; }
@@ -93,14 +103,6 @@
       base.push([0, 1].map(z => interp(Math.min(m, ev.mins[ev.mins.length - 1]), ev.mins, ev.b.map(r => r[z]))));
     }
     return { mins, ex, base };
-  };
-  E.peakPerFan = (() => {                                   // activity per fan at the event peak, training matches only
-    const v = M.matches.filter(m => !m.test).map(m => { const e = M.events[m.name]; return Math.max(...e.y.map((r, i) => r[0] + r[1] - e.b[i][0] - e.b[i][1])) / m.att; });
-    return v.reduce((a, b) => a + b) / v.length;
-  })();
-  E.template = () => {                                      // attendance-scaled mean of training matches
-    const t = M.matches.filter(m => !m.test);
-    return M.events[t[0].name].y.map((_, i) => [0, 1].map(z => t.reduce((s, m) => s + (M.events[m.name].y[i][z] - M.events[m.name].b[i][z]) / m.att, 0) / t.length));
   };
 
   /* ---------- BCO (mirror of arena/bco.py) ---------- */
