@@ -15,7 +15,7 @@ EPOCH_MIN = 15
 CELLS = {
     "In-bowl pico/DAS": ("bowl", 16, 27),
     "VIP lounge": ("bowl", 1, 0),
-    "Macros M1-M5, S1, S2": ("bowl", 8, 12),
+    "Macros M1-M5 + existing small cells": ("bowl", 8, 12),
     "Concourse": ("outside", 4, 1),
     "CoW 1 (metro gate)": ("outside", 2, 4),
     "CoW 2 (car park)": ("outside", 1, 3),

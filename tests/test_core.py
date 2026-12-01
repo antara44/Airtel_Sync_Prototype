@@ -8,7 +8,7 @@ from arena.bco import BCO, Plant
 from arena.models import ArenaNet, CNNLSTMNet, ConvLSTMNet, LSTMNet, MatchForecaster
 
 
-def test_task1():
+def test_demand_and_sizing():
     d = network.demand()
     assert d["users"] == pytest.approx(7200) and d["g5"] == pytest.approx(25.2) and d["g4"] == pytest.approx(6.48)
     assert network.sizing() == dict(n4=47, n5=32, extra4=35, extra5=24)

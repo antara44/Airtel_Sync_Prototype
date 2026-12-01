@@ -2,12 +2,12 @@
   const E = ENGINE, M = MODEL, R = M.results, $ = id => document.getElementById(id), f = (v, d = 1) => Number(v).toFixed(d);
   const COL = { act: '#1d1d1f', fc: '#e40000', alt: '#2563eb', tpl: '#8a8f98' };
 
-  /* ---------- parameters: everything editable, defaults = the plan ---------- */
+  /* ---------- parameters: everything editable, all have defaults ---------- */
   const P = {
     Crowd: [['fans', 'Fans in stadium', 100000, 1000], ['share', 'Airtel share', .4, .01], ['p5', '5G phones', .7, .01], ['active', 'Online at peak', .18, .01], ['r5', 'Mbps per 5G user', 5, .5], ['r4', 'Mbps per 4G user', 3, .5], ['bowl', 'Bowl share (0 = learned)', .8, .05]],
     'Match clock': [['t0', 'First ball (min after 00:00)', 1050, 15], ['d0', 'Innings 1 (min)', 210, 15], ['d1', 'Innings break (min)', 30, 15], ['d2', 'Innings 2 (min)', 90, 15]],
     Radio: [['b5', '5G MHz', 100, 10], ['eta5', '5G η (bps/Hz)', 10, .1], ['b4', '4G MHz', 70, 5], ['eta4', '4G η (bps/Hz)', 2.5, .1], ['load', 'Load ceiling', .8, .05], ['attach', '5G attach success', 1, .05]],
-    'Cells (5G / 4G)': [['in5', 'In-bowl 5G', 16, 1], ['in4', 'In-bowl 4G', 27, 1], ['vip5', 'VIP 5G', 1, 1], ['mac5', 'Macro 5G', 8, 1], ['mac4', 'Macro + S1/S2 4G', 12, 1], ['con5', 'Concourse 5G', 4, 1], ['con4', 'Concourse 4G', 1, 1], ['cow15', 'CoW 1 5G', 2, 1], ['cow14', 'CoW 1 4G', 4, 1], ['cow25', 'CoW 2 5G', 1, 1], ['cow24', 'CoW 2 4G', 3, 1], ['m64', 'M6 4G', 2, 1]],
+    'Cells (5G / 4G)': [['in5', 'In-bowl 5G', 16, 1], ['in4', 'In-bowl 4G', 27, 1], ['vip5', 'VIP 5G', 1, 1], ['mac5', 'Macro 5G', 8, 1], ['mac4', 'Macro + small cell 4G', 12, 1], ['con5', 'Concourse 5G', 4, 1], ['con4', 'Concourse 4G', 1, 1], ['cow15', 'CoW 1 5G', 2, 1], ['cow14', 'CoW 1 4G', 4, 1], ['cow25', 'CoW 2 5G', 1, 1], ['cow24', 'CoW 2 4G', 3, 1], ['m64', 'M6 4G', 2, 1]],
     'Uplink / TDD': [['ul5', 'UL Mbps per 5G user', 1, .1], ['ul4', 'UL Mbps per 4G user', .5, .1], ['ulx', 'Break UL multiplier', 2, .1], ['dlx', 'Break DL factor', .6, .05], ['dp', 'δUL live play', .25, .05], ['db', 'δUL innings break', .55, .05], ['eui', 'ηUL in-bowl', 7, .25], ['euo', 'ηUL macro / CoW', 5, .25], ['ulc', 'UL Mbps per 4G cell', 84, 1]],
     'BCO': [['a', 'Step size a', .12, .02], ['K', 'Probe pairs / epoch', 6, 1], ['delta', 'Probe size δ', .15, .05], ['reh', 'Rehearsal epochs before match', 30, 10], ['hot', 'Hot stand position (0-1)', .3, .05], ['hots', 'Hot stand intensity', 1.5, .25]],
     'Provisioning': [['spare', 'Safety margin on forecast', .15, .05], ['floor', 'Minimum cells awake', .3, .05]]
@@ -59,7 +59,7 @@
   }
   function fc() { const { b, ph } = pad(S.i); return E.forecast(S.i, S.y, b, ph, V.fans, S.ctx); }
 
-  /* activity [bowl,outside] -> Gbps per zone and layer (plan arithmetic) */
+  /* activity [bowl,outside] -> Gbps per zone and layer (capacity arithmetic) */
   function offered(a, brk) {
     const k = toUsers(); let u = a.map(v => v * k);
     if (V.bowl > 0) { const t = u[0] + u[1]; u = [t * V.bowl, t * (1 - V.bowl)]; }
@@ -153,7 +153,7 @@
     if (done < n) S.fc.forEach((r, k) => { if (done + k < n) fut[done + k] = (r[0] + r[1]) * u; });
     S.rows.forEach(r => one[r.i] = (r.f1[0] + r.f1[1]) * u);
     const a0 = S.mins.findIndex((_, k) => brkAt(k) > 0), a1 = S.mins.findIndex((_, k) => k > a0 && !brkAt(k)), z = E.sizing(V);
-    chart($('cMain'), { x: sl(x), band: [a0 - from, a1 - from], ymax: Math.max(z.u, ...S.y.map(r => (r[0] + r[1]) * u)), marks: [{ y: z.u, c: '#8a8f98', t: `Task 1 peak ${Math.round(z.u).toLocaleString()}` }, { x: done - from }],
+    chart($('cMain'), { x: sl(x), band: [a0 - from, a1 - from], ymax: Math.max(z.u, ...S.y.map(r => (r[0] + r[1]) * u)), marks: [{ y: z.u, c: '#8a8f98', t: `Planned peak ${Math.round(z.u).toLocaleString()}` }, { x: done - from }],
       series: [{ n: 'Measured users', c: COL.act, y: sl(act) }, { n: 'CNN-LSTM, next 2 h (live)', c: COL.fc, y: sl(fut), w: 3 }, { n: 'What it had said 15 min ahead', c: COL.alt, y: sl(one), dash: 1, w: 1.5 }] });
     const last = S.rows[S.rows.length - 1], p = S.plan, c = cells();
     $('now').textContent = done < n ? clock(S.mins[done]) : 'END';
