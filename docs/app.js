@@ -135,13 +135,13 @@
 
   /* ---------- drawing ---------- */
   function chart(el, { x, series, marks = [], band, ymax, unit = '', labels }) {
-    const w = el.clientWidth || 640, h = +el.dataset.h || 230, L = 46, B = 24, T = 10, Rr = 10;
+    const w = el.clientWidth || 640, h = +el.dataset.h || 230, nox = el.dataset.nox, L = 46, B = nox ? 8 : 24, T = 10, Rr = 10;
     const all = series.flatMap(s => s.y.filter(v => v != null)), top = (ymax || Math.max(1e-9, ...all)) * 1.08;
     const X = k => L + (w - L - Rr) * k / Math.max(1, x.length - 1), Y = v => h - B - (h - B - T) * Math.min(v, top) / top;
     let s = ''; const dg = top < 5 ? 1 : 0;
     for (let g = 0; g <= 4; g++) { const v = top * g / 4; s += `<line x1="${L}" x2="${w - Rr}" y1="${Y(v)}" y2="${Y(v)}" class="grid"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${v >= 1000 ? f(v / 1000) + 'k' : f(v, dg)}</text>`; }
     if (band && band[0] >= 0) s += `<rect x="${X(band[0])}" y="${T}" width="${Math.max(2, X(band[1]) - X(band[0]))}" height="${h - B - T}" class="band"/>`;
-    const st = Math.max(1, Math.ceil(x.length / 10)); x.forEach((t, k) => { if (k % st === 0) s += `<text x="${X(k)}" y="${h - 6}" text-anchor="middle">${t}</text>`; });
+    const st = Math.max(1, Math.ceil(x.length / 10)); x.forEach((t, k) => { if (!nox && k % st === 0) s += `<text x="${X(k)}" y="${h - 6}" text-anchor="middle">${t}</text>`; });
     marks.forEach(m => { if (m.y != null) s += `<line x1="${L}" x2="${w - Rr}" y1="${Y(m.y)}" y2="${Y(m.y)}" stroke="${m.c}" stroke-dasharray="5 4"/><text x="${w - Rr}" y="${Y(m.y) - 4}" text-anchor="end" style="fill:${m.c}">${m.t}</text>`; if (m.x != null) s += `<line x1="${X(m.x)}" x2="${X(m.x)}" y1="${T}" y2="${h - B}" stroke="#888" stroke-dasharray="2 3"/>`; });
     series.forEach(q => { let d = '', up = true; q.y.forEach((v, k) => { if (v == null) { up = true; return; } d += (up ? 'M' : 'L') + f(X(k)) + ' ' + f(Y(v)); up = false; }); s += `<path d="${d}" fill="none" stroke="${q.c}" stroke-width="${q.w || 2}" ${q.dash ? 'stroke-dasharray="6 4"' : ''}/>`; });
     el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" role="img">${s}</svg><div class="legend">${series.map(q => `<span><b style="background:${q.c}"></b>${q.n}</span>`).join('')}</div>`;
@@ -153,7 +153,7 @@
     if (done < n) S.fc.forEach((r, k) => { if (done + k < n) fut[done + k] = (r[0] + r[1]) * u; });
     S.rows.forEach(r => one[r.i] = (r.f1[0] + r.f1[1]) * u);
     const a0 = S.mins.findIndex((_, k) => brkAt(k) > 0), a1 = S.mins.findIndex((_, k) => k > a0 && !brkAt(k)), z = E.sizing(V);
-    // three panels, one curve each, sharing the time axis and the vertical scale
+    // one panel, three lanes, one curve each, sharing the time axis and the vertical scale
     const peakU = v => v.reduce((m, q) => q == null ? m : Math.max(m, q), 0), ymax = Math.max(z.u, peakU(S.y.map(r => (r[0] + r[1]) * u)), peakU(fut), peakU(one));
     [['cMeas', 'Measured users', COL.act, act, 0], ['cFut', 'CNN-LSTM, next 2 h (live)', COL.fc, fut, 0], ['cOne', 'What it had said 15 min ahead', COL.alt, one, 1]].forEach(([id, t, c, y, dash]) =>
       chart($(id), { x: sl(x), band: [a0 - from, a1 - from], ymax, marks: [{ y: z.u, c: '#8a8f98', t: `Planned peak ${Math.round(z.u).toLocaleString()}` }, { x: done < n ? done - from : null }], series: [{ n: t, c, y: sl(y), w: 2.5, dash }] }));
